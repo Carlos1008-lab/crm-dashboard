@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2e59">
+<title>Dashboard de Acompanhamento — Leads e Orçamentos</title>
+<style>
+:root{
+  --navy:#0b2e59;--blue:#1f6aa5;--sky:#eaf4fb;--line:#cbd5e1;
+  --ink:#0f172a;--muted:#64748b;
+  --green:#15803d;--green-bg:#dcfce7;--green-lite:#22c55e;
+  --amber:#92400e;--amber-bg:#fef3c7;--amber-lite:#f59e0b;
+  --red:#b91c1c;--red-bg:#fee2e2;--red-lite:#ef4444;
+  --purple:#6c3eb6;--purple-bg:#ede9fe;--purple-lite:#a78bfa;
+  --orange:#c2410c;--orange-bg:#ffedd5;
+  --white:#fff;--bg:#f5f8fb;--shadow:0 8px 24px rgba(15,23,42,.08)
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Arial,Helvetica,sans-serif}
+
+header{position:sticky;top:0;z-index:30;background:var(--navy);color:#fff;box-shadow:var(--shadow)}
+.header-inner{max-width:1500px;margin:auto;padding:14px 20px;display:flex;gap:18px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}.subtitle{opacity:.82;font-size:12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px}
+button,.button{border:0;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer;background:#fff;color:var(--navy)}
+button.primary{background:#f59e0b;color:#1f2937}
+button.success{background:#15803d;color:#fff}
+button.purple{background:#6c3eb6;color:#fff}
+button.danger{background:#fee2e2;color:#991b1b}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+main{max-width:1500px;margin:18px auto;padding:0 18px 100px}
+
+/* SYNC BAR */
+#sync-bar{
+  position:fixed;bottom:20px;right:20px;z-index:80;
+  background:#fff;border:1px solid var(--line);border-radius:10px;
+  padding:10px 14px;display:flex;align-items:center;gap:10px;
+  box-shadow:0 4px 20px rgba(15,23,42,.15);font-size:12px;
+  max-width:340px;min-width:240px;
+}
+#sync-bar.ok{border-color:#16a34a;background:#f0fdf4}
+#sync-bar.err{border-color:#dc2626;background:#fef2f2}
+#sync-bar.sync{border-color:#6c3eb6;background:#f5f3ff}
+#sync-bar .sb-ico{font-size:18px;flex-shrink:0}
+#sync-bar.sync .sb-ico{animation:spin 1s linear infinite}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.sb-info{flex:1}
+.sb-info b{color:var(--ink);display:block;font-weight:700}
+.sb-info span{font-size:11px;color:var(--muted)}
+.sb-btn{padding:6px 12px;border-radius:6px;background:var(--navy);color:#fff;font-size:12px;cursor:pointer;border:0;font-weight:700}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px;margin-bottom:14px;box-shadow:var(--shadow)}
+.tab{flex:1;padding:11px;text-align:center;border-radius:7px;cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);transition:all .15s;border:0;background:transparent;font-family:inherit}
+.tab.active{background:var(--navy);color:#fff}
+.tab:hover:not(.active){background:var(--sky);color:var(--navy)}
+
+/* PANELS */
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+.panel-title{background:var(--blue);color:#fff;padding:10px 14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.panel-body{padding:14px}
+
+/* KPI CARDS */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:var(--shadow);transition:transform .15s}
+.kpi:hover{transform:translateY(-2px)}
+.kpi-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.kpi-ico{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.kpi b{display:block;font-size:22px;color:var(--navy);font-weight:800;line-height:1}
+.kpi span{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.kpi .delta{font-size:11px;font-weight:700;margin-top:4px;display:block}
+.kpi .delta.up{color:var(--green)}
+.kpi .delta.down{color:var(--red)}
+
+/* FILTROS */
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px}
+.filters input,.filters select{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px;background:#fff;font:inherit}
+.filters input:focus,.filters select:focus{outline:2px solid #93c5fd;border-color:#60a5fa}
+
+/* TIMELINE / HISTÓRICO */
+.history-list{display:flex;flex-direction:column;gap:10px}
+.client-card{
+  background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  transition:all .15s;
+}
+.client-card:hover{box-shadow:var(--shadow);border-color:var(--blue)}
+.client-header{
+  padding:14px 16px;display:flex;align-items:center;gap:12px;
+  background:var(--sky);cursor:pointer;justify-content:space-between;
+  border-bottom:1px solid var(--line);
+}
+.client-header.collapsed{border-bottom:0}
+.client-info{flex:1;min-width:0}
+.client-name{font-weight:800;font-size:15px;color:var(--navy);margin-bottom:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.client-meta{font-size:11px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.client-meta span{display:inline-flex;align-items:center;gap:4px}
+.client-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.client-badge{padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700}
+.bg-ok{background:var(--green-bg);color:var(--green)}
+.bg-warn{background:var(--amber-bg);color:var(--amber)}
+.bg-bad{background:var(--red-bg);color:var(--red)}
+.bg-info{background:#dbeafe;color:#1e40af}
+.bg-purple{background:var(--purple-bg);color:var(--purple)}
+.client-value{font-weight:800;color:var(--navy);font-size:15px;white-space:nowrap}
+.toggle-arrow{transition:transform .2s;color:var(--muted);font-size:14px}
+.client-card.expanded .toggle-arrow{transform:rotate(90deg)}
+
+.orcamento-list{padding:0;display:none;flex-direction:column;background:#fff}
+.client-card.expanded .orcamento-list{display:flex}
+
+.orcamento{
+  padding:12px 16px;border-top:1px solid #e2e8f0;display:grid;
+  grid-template-columns:50px 1fr 100px 90px 120px 80px;gap:12px;align-items:center;
+  font-size:13px;cursor:pointer;transition:background .12s;
+}
+.orcamento:hover{background:#f8fafc}
+.orcamento:first-child{border-top:0}
+.orc-data{font-size:11px;color:var(--muted);font-weight:600;text-align:center}
+.orc-data b{display:block;color:var(--navy);font-size:14px;font-weight:800}
+.orc-desc{min-width:0}
+.orc-titulo{font-weight:700;color:var(--ink);margin-bottom:2px}
+.orc-obs{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orc-valor{text-align:right;font-weight:800;color:var(--navy)}
+.orc-status{text-align:center}
+.orc-status .badge{padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.orc-acoes{display:flex;gap:4px;justify-content:flex-end}
+.orc-acoes button{padding:4px 8px;font-size:11px;border-radius:5px}
+
+/* TIMELINE EVOLUÇÃO */
+.evol-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.evol-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.evol-card h4{margin:0 0 10px;font-size:13px;color:var(--navy);font-weight:800;display:flex;align-items:center;gap:6px}
+.evol-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}
+.evol-bar-label{width:120px;color:var(--muted);font-weight:600;flex-shrink:0}
+.evol-bar-track{flex:1;height:24px;background:#e2e8f0;border-radius:6px;overflow:hidden;position:relative}
+.evol-bar-fill{height:100%;display:flex;align-items:center;padding:0 8px;color:#fff;font-weight:700;font-size:11px;transition:width .4s}
+.evol-bar-val{font-weight:800;color:var(--navy);min-width:60px;text-align:right}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto}
+.modal-bg.on{display:flex}
+.modal{background:#fff;border-radius:12px;padding:22px;width:100%;max-width:600px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal h3{font-size:18px;font-weight:800;color:var(--navy);margin:0 0 16px;display:flex;align-items:center;gap:8px}
+.fld{margin-bottom:11px}
+.fld label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit}
+.fld textarea{min-height:60px;resize:vertical}
+.fld-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-acts{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+
+/* TABELA PLANA */
+.flat-table-wrap{overflow-x:auto;background:#fff;border-radius:10px;border:1px solid var(--line)}
+.flat-table{width:100%;border-collapse:collapse;font-size:13px;min-width:900px}
+.flat-table th{background:var(--navy);color:#fff;padding:11px 12px;text-align:left;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.3px;border-right:1px solid rgba(255,255,255,.08);position:sticky;top:67px}
+.flat-table td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.flat-table tbody tr{cursor:pointer;transition:background .12s}
+.flat-table tbody tr:hover{background:#f8fafc}
+.flat-table .acoes{display:flex;gap:4px}
+.flat-table .acoes button{padding:4px 8px;font-size:11px;border-radius:5px}
+
+.empty{padding:40px;text-align:center;color:var(--muted);background:#fff;border-radius:10px;border:1px dashed var(--line)}
+
+.hidden{display:none!important}
+
+@media(max-width:1100px){
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .filters{grid-template-columns:1fr 1fr}
+  .evol-grid{grid-template-columns:1fr}
+  .orcamento{grid-template-columns:60px 1fr 90px}
+  .orc-status,.orc-valor,.orc-acoes{display:none}
+}
+@media(max-width:650px){
+  #sync-bar{left:10px;right:10px;bottom:10px;max-width:none}
+  .header-inner{flex-direction:column;align-items:flex-start}
+  .toolbar{width:100%}.toolbar button{flex:1}
+  .kpis{grid-template-columns:1fr 1fr}
+  .filters{grid-template-columns:1fr}
+  .modal-acts{flex-direction:column-reverse}
+  .modal-acts button{width:100%}
+  .fld-row{grid-template-columns:1fr}
+  .client-stats{width:100%}
+}
+@media print{
+  header,.toolbar,#sync-bar,.tabs,.filters,button{display:none!important}
+  body,main{background:#fff;margin:0;padding:0}
+  .panel,.client-card{box-shadow:none;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Dashboard de Acompanhamento — Leads e Orçamentos</h1>
+      <div class="subtitle">Histórico completo de clientes com evolução de propostas, ganho e perda</div>
+    </div>
+    <div class="toolbar">
+      <button class="primary" id="novoBtn">+ Novo Orçamento</button>
+      <button class="purple" id="syncBtn">🔄 Sync Google Sheets</button>
+      <button id="exportBtn">↓ Exportar CSV</button>
+      <button id="importBtn">↑ Importar JSON</button>
+      <button id="printBtn">🖨 Imprimir</button>
+      <button class="danger" id="resetBtn">Limpar tudo</button>
+      <input class="hidden" type="file" id="fileInput" accept=".json,application/json">
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- SYNC STATUS -->
+  <div id="sync-bar">
+    <span class="sb-ico" id="sb-ico">⚪</span>
+    <div class="sb-info">
+      <b id="sb-title">Modo offline</b>
+      <span id="sb-msg">Dados salvos somente neste navegador. Clique em "Sync Google Sheets" para sincronizar com a equipe.</span>
+    </div>
+    <button class="sb-btn" onclick="openSyncModal()">Configurar</button>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-top"><div><span>Clientes ativos</span></div><div class="kpi-ico" style="background:#EEF2FF;color:#6C63FF">👥</div></div><b id="k-clientes">0</b><span class="delta up" id="k-clientes-d">—</span></div>
+    <div class="kpi"><div class="kpi-top"><div><span>Orçamentos abertos</span></div><div class="kpi-ico" style="background:#FAEEDA;color:#EF9F27">📋</div></div><b id="k-abertos">0</b><span class="delta" id="k-abertos-d">—</span></div>
+    <div class="kpi"><div class="kpi-top"><div><span>Valor no pipeline</span></div><div class="kpi-ico" style="background:#E1F5EE;color:#16A34A">💰</div></div><b id="k-pipe" style="font-size:18px">R$ 0</b><span class="delta" id="k-pipe-d">—</span></div>
+    <div class="kpi"><div class="kpi-top"><div><span>Ganhos no mês</span></div><div class="kpi-ico" style="background:#DCFCE7;color:#16A34A">🏆</div></div><b id="k-ganhos" style="font-size:18px;color:#16A34A">R$ 0</b><span class="delta" id="k-ganhos-d">—</span></div>
+    <div class="kpi"><div class="kpi-top"><div><span>Perdas no mês</span></div><div class="kpi-ico" style="background:#FEE2E2;color:#DC2626">❌</div></div><b id="k-perdas" style="font-size:18px;color:#DC2626">R$ 0</b><span class="delta" id="k-perdas-d">—</span></div>
+    <div class="kpi"><div class="kpi-top"><div><span>Taxa de conversão</span></div><div class="kpi-ico" style="background:#EDE9FE;color:#6C3EB6">📊</div></div><b id="k-conv">0%</b><span class="delta" id="k-conv-d">—</span></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" data-tab="clientes">👥 Por Cliente</button>
+    <button class="tab" data-tab="orcamentos">📋 Por Orçamento</button>
+    <button class="tab" data-tab="evolucao">📈 Evolução</button>
+  </div>
+
+  <!-- FILTROS -->
+  <section class="panel">
+    <div class="panel-title">Filtros</div>
+    <div class="panel-body">
+      <div class="filters">
+        <input id="f-search" placeholder="🔍 Buscar por cliente, contato, observação...">
+        <select id="f-status"><option value="">Todos os status</option><option>Aberto</option><option>Em negociação</option><option>Proposta enviada</option><option>Ganho</option><option>Perdido</option><option>Stand-by</option></select>
+        <select id="f-segmento"><option value="">Todos os segmentos</option><option>Residencial</option><option>Comercial</option><option>Industrial</option><option>Condomínio</option><option>Frota</option><option>Agronegócio</option><option>Outro</option></select>
+        <select id="f-resp"><option value="">Todos responsáveis</option><option>Carlos Gomes</option><option>Alexandra Alves</option><option>Helen Viana</option><option>Equipe Comercial</option></select>
+        <select id="f-periodo"><option value="">Todo período</option><option value="hoje">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW: POR CLIENTE -->
+  <section id="view-clientes" class="view">
+    <div class="history-list" id="clientes-list"></div>
+  </section>
+
+  <!-- VIEW: POR ORÇAMENTO -->
+  <section id="view-orcamentos" class="view hidden">
+    <div class="flat-table-wrap">
+      <table class="flat-table">
+        <thead><tr>
+          <th>Data</th><th>Cliente</th><th>Descrição</th><th>Produto</th><th>Valor</th><th>Status</th><th>Responsável</th><th>Ações</th>
+        </tr></thead>
+        <tbody id="orcamentos-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- VIEW: EVOLUÇÃO -->
+  <section id="view-evolucao" class="view hidden">
+    <div class="evol-grid">
+      <div class="evol-card">
+        <h4>📈 Distribuição por status</h4>
+        <div id="evol-status"></div>
+      </div>
+      <div class="evol-card">
+        <h4>🛡️ Vendas por produto</h4>
+        <div id="evol-produto"></div>
+      </div>
+      <div class="evol-card">
+        <h4>👤 Performance por responsável</h4>
+        <div id="evol-resp"></div>
+      </div>
+      <div class="evol-card">
+        <h4>📅 Linha do tempo (últimos 6 meses)</h4>
+        <div id="evol-timeline"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══ MODAL ORÇAMENTO ═══ -->
+<div class="modal-bg" id="modal-orc">
+  <div class="modal">
+    <h3 id="mo-title">Novo Orçamento</h3>
+    <div class="fld"><label>Cliente / Empresa *</label><input id="mo-cliente" placeholder="Nome da empresa ou cliente" list="mo-cliente-list"><datalist id="mo-cliente-list"></datalist></div>
+    <div class="fld-row">
+      <div class="fld"><label>Contato</label><input id="mo-contato" placeholder="Nome do responsável"></div>
+      <div class="fld"><label>WhatsApp / Telefone</label><input id="mo-whats" placeholder="(11) 99999-9999"></div>
+    </div>
+    <div class="fld"><label>Descrição do projeto *</label><input id="mo-desc" placeholder="Ex: 16 câmeras IP + controle de acesso"></div>
+    <div class="fld-row">
+      <div class="fld"><label>Produto / Serviço</label><select id="mo-produto">
+        <option>CFTV / Câmeras IP</option>
+        <option>Câmeras Térmicas</option>
+        <option>Controle de Acesso</option>
+        <option>Portaria Remota</option>
+        <option>Alarme e Monitoramento</option>
+        <option>Câmeras Veiculares / iFROTAS</option>
+        <option>Segurança Perimetral</option>
+        <option>Manutenção</option>
+        <option>Combo / Projeto completo</option>
+        <option>Outro</option>
+      </select></div>
+      <div class="fld"><label>Segmento</label><select id="mo-segmento">
+        <option>Residencial</option><option>Comercial</option><option>Industrial</option>
+        <option>Condomínio</option><option>Frota</option><option>Agronegócio</option><option>Outro</option>
+      </select></div>
+    </div>
+    <div class="fld-row">
+      <div class="fld"><label>Valor (R$) *</label><input id="mo-valor" type="number" placeholder="0" step="0.01"></div>
+      <div class="fld"><label>Status</label><select id="mo-status">
+        <option>Aberto</option>
+        <option>Em negociação</option>
+        <option>Proposta enviada</option>
+        <option>Ganho</option>
+        <option>Perdido</option>
+        <option>Stand-by</option>
+      </select></div>
+    </div>
+    <div class="fld-row">
+      <div class="fld"><label>Data do orçamento</label><input id="mo-data" type="date"></div>
+      <div class="fld"><label>Responsável</label><select id="mo-resp">
+        <option>Carlos Gomes</option><option>Alexandra Alves</option><option>Helen Viana</option><option>Equipe Comercial</option>
+      </select></div>
+    </div>
+    <div class="fld"><label>Observações / Histórico</label><textarea id="mo-obs" placeholder="Detalhes da negociação, motivo do status, próximos passos..."></textarea></div>
+    <div class="modal-acts">
+      <button class="danger" id="mo-del-btn" onclick="deletarOrc()" style="display:none">Excluir</button>
+      <button onclick="fecharModal()">Cancelar</button>
+      <button class="success" onclick="salvarOrc()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL SYNC ═══ -->
+<div class="modal-bg" id="modal-sync">
+  <div class="modal">
+    <h3>🔄 Sincronizar com Google Sheets</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+      Cole a URL do Apps Script (Web App) que você configurou anteriormente. Será usada a mesma URL do seu CRM.
+    </p>
+    <div class="fld">
+      <label>URL do Apps Script</label>
+      <input id="sync-url" placeholder="https://script.google.com/macros/s/.../exec" style="font-size:12px">
+    </div>
+    <div class="fld" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="sync-auto" style="width:auto" checked>
+      <label for="sync-auto" style="margin:0;font-weight:500;color:var(--ink);text-transform:none">Sincronizar a cada 60 segundos</label>
+    </div>
+    <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:11px;font-size:12px;color:#92400e;margin:10px 0;line-height:1.5">
+      <b>⚠ Atenção:</b> Os dados locais serão complementados com os do Google Sheets (não substitui).
+    </div>
+    <div class="modal-acts">
+      <button class="danger" onclick="desconectarSync()" id="btn-desconectar" style="display:none">Desconectar</button>
+      <button onclick="fecharSyncModal()">Cancelar</button>
+      <button class="success" onclick="conectarSync()">Conectar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DADOS
+// ═══════════════════════════════════════════════════════════
+const STORAGE_KEY = "dash-orcamentos-v1";
+const SYNC_KEY = "dash-orc-sync-config";
+
+const seed = [
+  {id:1,cliente:"Transportadora Sul LTDA",contato:"Marcos Ribeiro",whats:"11988887777",desc:"30 caminhões — MDVR 4G com IA + ADAS",produto:"Câmeras Veiculares / iFROTAS",segmento:"Frota",valor:18500,status:"Em negociação",data:"2026-06-10",resp:"Carlos Gomes",obs:"Cliente pediu desconto, negocia frete da instalação. Retorno 20/06."},
+  {id:2,cliente:"Transportadora Sul LTDA",contato:"Marcos Ribeiro",whats:"11988887777",desc:"Renovação contrato monitoramento 2025",produto:"Manutenção",segmento:"Frota",valor:8400,status:"Ganho",data:"2025-12-15",resp:"Carlos Gomes",obs:"Cliente fiel desde 2023. Renovou sem objeções."},
+  {id:3,cliente:"Condomínio Jardim Real",contato:"Síndica Ana",whats:"11977776666",desc:"Perímetro com 8 câmeras térmicas Hikvision",produto:"Câmeras Térmicas",segmento:"Condomínio",valor:42000,status:"Proposta enviada",data:"2026-06-15",resp:"Carlos Gomes",obs:"Aguardando aprovação em assembleia 25/06."},
+  {id:4,cliente:"Usina Solar Helios",contato:"Eng. Roberto",whats:"11966665555",desc:"PTZ térmico DS-2TD4167T + perimetral 2km",produto:"Segurança Perimetral",segmento:"Industrial",valor:135000,status:"Em negociação",data:"2026-06-12",resp:"Alexandra Alves",obs:"Proposta detalhada enviada. Diretoria avalia."},
+  {id:5,cliente:"Frigorífico Boi Forte",contato:"Diretor Paulo",whats:"11955554444",desc:"6 câmeras térmicas para câmara fria + CFTV",produto:"Combo / Projeto completo",segmento:"Industrial",valor:28000,status:"Em negociação",data:"2026-06-08",resp:"Carlos Gomes",obs:"Negociando desconto. Cliente quer fechar até 25/06."},
+  {id:6,cliente:"Shopping Center Plaza",contato:"Gerente Seg.",whats:"11933332222",desc:"60 câmeras IP 4MP + VMS + 4 NVRs",produto:"CFTV / Câmeras IP",segmento:"Comercial",valor:75000,status:"Ganho",data:"2026-06-05",resp:"Carlos Gomes",obs:"FECHADO! Instalação agendada para 30/06."},
+  {id:7,cliente:"Shopping Center Plaza",contato:"Gerente Seg.",whats:"11933332222",desc:"Manutenção preventiva mensal — contrato 12 meses",produto:"Manutenção",segmento:"Comercial",valor:24000,status:"Ganho",data:"2026-06-05",resp:"Carlos Gomes",obs:"Contrato anual junto com o projeto principal."},
+  {id:8,cliente:"Loja Varejo Centro",contato:"Proprietário",whats:"11922221111",desc:"16 câmeras IP + DVR + cabeamento",produto:"CFTV / Câmeras IP",segmento:"Comercial",valor:8500,status:"Perdido",data:"2026-06-01",resp:"Equipe Comercial",obs:"Cliente fechou com concorrente 30% mais barato (qualidade inferior)."},
+  {id:9,cliente:"Empresa de Ônibus Vale",contato:"Gestor Frota",whats:"11944443333",desc:"40 ônibus — contagem de passageiros + DMS",produto:"Câmeras Veiculares / iFROTAS",segmento:"Frota",valor:96000,status:"Em negociação",data:"2026-06-13",resp:"Alexandra Alves",obs:"Reunião com diretoria 22/06. Cliente entusiasmado."},
+  {id:10,cliente:"GUEP",contato:"Leandro Coelho",whats:"5511943614855",desc:"Parceria para implementação de vídeo embarcado",produto:"Câmeras Veiculares / iFROTAS",segmento:"Frota",valor:25000,status:"Aberto",data:"2026-06-18",resp:"Carlos Gomes",obs:"Parceiro novo, primeiro contato hoje. Definir escopo."},
+];
+
+let state = {orcamentos: structuredClone(seed)};
+let nextId = 11;
+let editId = null;
+let currentTab = "clientes";
+let SYNC_URL = "", SYNC_AUTO = true, syncTimer = null;
+
+// ═══════════════════════════════════════════════════════════
+// LOAD / SAVE
+// ═══════════════════════════════════════════════════════════
+function load(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+    if(saved?.orcamentos?.length){state = saved}
+  }catch(e){}
+  let mx = 0; state.orcamentos.forEach(o=>{if(o.id>mx)mx=o.id});
+  nextId = mx+1;
+}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}catch(e){}}
+
+function loadSync(){
+  try{
+    SYNC_URL = localStorage.getItem(SYNC_KEY+"-url") || "";
+    const auto = localStorage.getItem(SYNC_KEY+"-auto");
+    SYNC_AUTO = auto===null ? true : auto==="true";
+  }catch(e){}
+}
+function saveSync(){
+  try{
+    localStorage.setItem(SYNC_KEY+"-url",SYNC_URL);
+    localStorage.setItem(SYNC_KEY+"-auto",String(SYNC_AUTO));
+  }catch(e){}
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+function esc(v){return String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function fmt(n){return "R$ "+Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtK(n){n=Number(n||0);return n>=1000?"R$ "+(n/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+"k":fmt(n)}
+function fmtData(s){if(!s)return "";const p=s.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function fmtDataShort(s){if(!s)return "";const p=s.split("-");return p[2]+"/"+p[1]}
+function diasAtras(s){if(!s)return 999;return Math.floor((new Date()-new Date(s))/86400000)}
+
+function statusColor(st){
+  return {
+    "Ganho":"bg-ok",
+    "Em negociação":"bg-warn",
+    "Proposta enviada":"bg-info",
+    "Aberto":"bg-purple",
+    "Stand-by":"bg-purple",
+    "Perdido":"bg-bad"
+  }[st] || "bg-info";
+}
+
+function statusIcon(st){
+  return {"Ganho":"🏆","Em negociação":"🔄","Proposta enviada":"📤","Aberto":"📂","Stand-by":"⏸️","Perdido":"❌"}[st]||"📋";
+}
+
+// ═══════════════════════════════════════════════════════════
+// FILTROS
+// ═══════════════════════════════════════════════════════════
+function filtros(){
+  return {
+    q:(document.getElementById("f-search").value||"").toLowerCase(),
+    status:document.getElementById("f-status").value,
+    segmento:document.getElementById("f-segmento").value,
+    resp:document.getElementById("f-resp").value,
+    periodo:document.getElementById("f-periodo").value
+  };
+}
+
+function passaFiltro(o){
+  const f = filtros();
+  if(f.q){
+    const hay = (o.cliente+" "+o.contato+" "+o.desc+" "+o.obs+" "+o.produto).toLowerCase();
+    if(!hay.includes(f.q)) return false;
+  }
+  if(f.status && o.status!==f.status) return false;
+  if(f.segmento && o.segmento!==f.segmento) return false;
+  if(f.resp && o.resp!==f.resp) return false;
+  if(f.periodo){
+    const d = diasAtras(o.data);
+    if(f.periodo==="hoje" && d>0) return false;
+    if(f.periodo!=="hoje" && d>+f.periodo) return false;
+  }
+  return true;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER — KPIs
+// ═══════════════════════════════════════════════════════════
+function renderKpis(){
+  const orcs = state.orcamentos.filter(passaFiltro);
+  const clientes = new Set(orcs.map(o=>o.cliente));
+  const abertos = orcs.filter(o=>["Aberto","Em negociação","Proposta enviada","Stand-by"].includes(o.status));
+  const ganhos = orcs.filter(o=>o.status==="Ganho");
+  const perdidos = orcs.filter(o=>o.status==="Perdido");
+  const pipe = abertos.reduce((s,o)=>s+Number(o.valor||0),0);
+
+  // mês atual
+  const mesAtual = new Date().getMonth();
+  const anoAtual = new Date().getFullYear();
+  const ganhosMes = ganhos.filter(o=>{const d=new Date(o.data);return d.getMonth()===mesAtual && d.getFullYear()===anoAtual});
+  const perdasMes = perdidos.filter(o=>{const d=new Date(o.data);return d.getMonth()===mesAtual && d.getFullYear()===anoAtual});
+
+  const totalFechados = ganhos.length + perdidos.length;
+  const conv = totalFechados ? Math.round((ganhos.length/totalFechados)*100) : 0;
+
+  document.getElementById("k-clientes").textContent = clientes.size;
+  document.getElementById("k-abertos").textContent = abertos.length;
+  document.getElementById("k-pipe").textContent = fmtK(pipe);
+  document.getElementById("k-ganhos").textContent = fmtK(ganhosMes.reduce((s,o)=>s+Number(o.valor||0),0));
+  document.getElementById("k-perdas").textContent = fmtK(perdasMes.reduce((s,o)=>s+Number(o.valor||0),0));
+  document.getElementById("k-conv").textContent = conv+"%";
+
+  document.getElementById("k-clientes-d").textContent = clientes.size>0 ? `${orcs.length} orçamentos` : "";
+  document.getElementById("k-abertos-d").textContent = abertos.length>0 ? `Em andamento` : "Nenhum aberto";
+  document.getElementById("k-pipe-d").textContent = `${abertos.length} oportunidades`;
+  document.getElementById("k-ganhos-d").textContent = `${ganhosMes.length} venda${ganhosMes.length!==1?"s":""}`;
+  document.getElementById("k-perdas-d").textContent = `${perdasMes.length} perda${perdasMes.length!==1?"s":""}`;
+  document.getElementById("k-conv-d").textContent = `${ganhos.length} ganhos / ${perdidos.length} perdas`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER — VIEW POR CLIENTE
+// ═══════════════════════════════════════════════════════════
+function renderClientes(){
+  const list = document.getElementById("clientes-list");
+  const orcs = state.orcamentos.filter(passaFiltro);
+
+  // agrupar por cliente
+  const grupos = {};
+  orcs.forEach(o=>{
+    if(!grupos[o.cliente]) grupos[o.cliente] = {nome:o.cliente,orcs:[],contato:o.contato,whats:o.whats,segmento:o.segmento};
+    grupos[o.cliente].orcs.push(o);
+  });
+
+  // ordenar grupos pela data mais recente
+  const ordenados = Object.values(grupos).sort((a,b)=>{
+    const ma = Math.max(...a.orcs.map(o=>new Date(o.data).getTime()));
+    const mb = Math.max(...b.orcs.map(o=>new Date(o.data).getTime()));
+    return mb-ma;
+  });
+
+  if(!ordenados.length){
+    list.innerHTML = '<div class="empty">Nenhum cliente encontrado com os filtros aplicados.</div>';
+    return;
+  }
+
+  list.innerHTML = ordenados.map((g,idx)=>{
+    g.orcs.sort((a,b)=>new Date(b.data)-new Date(a.data));
+    const total = g.orcs.reduce((s,o)=>s+Number(o.valor||0),0);
+    const ganhos = g.orcs.filter(o=>o.status==="Ganho");
+    const perdidos = g.orcs.filter(o=>o.status==="Perdido");
+    const abertos = g.orcs.filter(o=>!["Ganho","Perdido"].includes(o.status));
+    const valorGanho = ganhos.reduce((s,o)=>s+Number(o.valor||0),0);
+    const ultimaData = fmtDataShort(g.orcs[0].data);
+    const expanded = idx===0 ? "expanded" : "";
+
+    return `
+      <div class="client-card ${expanded}" data-cliente="${esc(g.nome)}">
+        <div class="client-header ${expanded?'':'collapsed'}" onclick="toggleCliente('${esc(g.nome)}')">
+          <div class="client-info">
+            <div class="client-name">
+              <span class="toggle-arrow">▶</span>
+              ${esc(g.nome)}
+              <span class="client-badge bg-info">${g.orcs.length} orçamento${g.orcs.length!==1?"s":""}</span>
+              ${ganhos.length?`<span class="client-badge bg-ok">🏆 ${ganhos.length} ganho${ganhos.length!==1?"s":""}</span>`:''}
+              ${abertos.length?`<span class="client-badge bg-warn">🔄 ${abertos.length} aberto${abertos.length!==1?"s":""}</span>`:''}
+              ${perdidos.length?`<span class="client-badge bg-bad">❌ ${perdidos.length}</span>`:''}
+            </div>
+            <div class="client-meta">
+              ${g.contato?`<span>👤 ${esc(g.contato)}</span>`:''}
+              ${g.whats?`<span>📱 <a href="https://wa.me/55${String(g.whats).replace(/\D/g,"")}" target="_blank" onclick="event.stopPropagation()" style="color:var(--blue)">${esc(g.whats)}</a></span>`:''}
+              <span>🏭 ${esc(g.segmento)}</span>
+              <span>📅 Último: ${ultimaData}</span>
+            </div>
+          </div>
+          <div class="client-stats">
+            <div style="text-align:right">
+              <div class="client-value">${fmtK(total)}</div>
+              ${valorGanho?`<div style="font-size:11px;color:var(--green);font-weight:700">✓ ${fmtK(valorGanho)} ganho</div>`:''}
+            </div>
+          </div>
+        </div>
+        <div class="orcamento-list">
+          ${g.orcs.map(o=>{
+            const stCls = statusColor(o.status);
+            return `<div class="orcamento" onclick="editarOrc(${o.id})">
+              <div class="orc-data"><b>${o.data?o.data.split("-")[2]:"--"}</b>${o.data?o.data.split("-")[1]+"/"+o.data.split("-")[0].slice(2):""}</div>
+              <div class="orc-desc">
+                <div class="orc-titulo">${statusIcon(o.status)} ${esc(o.desc)}</div>
+                <div class="orc-obs">${esc(o.obs||"Sem observações").slice(0,90)}${(o.obs||"").length>90?"...":""}</div>
+              </div>
+              <div class="orc-produto" style="font-size:11px;color:var(--muted);font-weight:600">${esc(o.produto)}</div>
+              <div class="orc-valor">${fmt(o.valor)}</div>
+              <div class="orc-status"><span class="badge ${stCls}">${esc(o.status)}</span></div>
+              <div class="orc-acoes">
+                <button onclick="event.stopPropagation();editarOrc(${o.id})" title="Editar">✎</button>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+window.toggleCliente = function(nome){
+  const card = document.querySelector(`.client-card[data-cliente="${nome.replace(/"/g,'&quot;')}"]`);
+  if(!card) return;
+  card.classList.toggle("expanded");
+  card.querySelector(".client-header").classList.toggle("collapsed");
+};
+
+// ═══════════════════════════════════════════════════════════
+// RENDER — VIEW POR ORÇAMENTO (TABELA PLANA)
+// ═══════════════════════════════════════════════════════════
+function renderOrcamentos(){
+  const tbody = document.getElementById("orcamentos-tbody");
+  const orcs = state.orcamentos.filter(passaFiltro).sort((a,b)=>new Date(b.data)-new Date(a.data));
+  if(!orcs.length){
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">Nenhum orçamento encontrado.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = orcs.map(o=>{
+    const stCls = statusColor(o.status);
+    return `<tr onclick="editarOrc(${o.id})">
+      <td>${fmtData(o.data)}</td>
+      <td><b>${esc(o.cliente)}</b><br><span style="font-size:11px;color:var(--muted)">${esc(o.contato||"")}</span></td>
+      <td>${esc(o.desc)}<br><span style="font-size:11px;color:var(--muted)">${esc((o.obs||"").slice(0,60))}${(o.obs||"").length>60?"...":""}</span></td>
+      <td><span style="font-size:11px">${esc(o.produto)}</span></td>
+      <td><b>${fmt(o.valor)}</b></td>
+      <td><span class="client-badge ${stCls}">${statusIcon(o.status)} ${esc(o.status)}</span></td>
+      <td><span style="font-size:11px">${esc(o.resp)}</span></td>
+      <td class="acoes"><button onclick="event.stopPropagation();editarOrc(${o.id})">✎</button></td>
+    </tr>`;
+  }).join("");
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER — EVOLUÇÃO (GRÁFICOS DE BARRAS)
+// ═══════════════════════════════════════════════════════════
+function renderEvolucao(){
+  const orcs = state.orcamentos.filter(passaFiltro);
+  const cores = {
+    "Aberto":"#a78bfa","Em negociação":"#f59e0b","Proposta enviada":"#3b82f6",
+    "Ganho":"#22c55e","Perdido":"#ef4444","Stand-by":"#a78bfa"
+  };
+
+  // Status
+  const stCount = {};
+  orcs.forEach(o=>{stCount[o.status]=(stCount[o.status]||0)+1});
+  const stMax = Math.max(...Object.values(stCount),1);
+  document.getElementById("evol-status").innerHTML = Object.entries(stCount)
+    .sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>{
+      const w = (v/stMax)*100;
+      return `<div class="evol-bar-row">
+        <div class="evol-bar-label">${esc(k)}</div>
+        <div class="evol-bar-track"><div class="evol-bar-fill" style="background:${cores[k]||"#888"};width:${w}%">${v}</div></div>
+        <div class="evol-bar-val">${v}</div>
+      </div>`;
+    }).join("") || '<div class="empty">Sem dados</div>';
+
+  // Produto
+  const prCount = {};
+  orcs.forEach(o=>{prCount[o.produto]=(prCount[o.produto]||0)+Number(o.valor||0)});
+  const prMax = Math.max(...Object.values(prCount),1);
+  document.getElementById("evol-produto").innerHTML = Object.entries(prCount)
+    .sort((a,b)=>b[1]-a[1]).slice(0,8)
+    .map(([k,v])=>{
+      const w = (v/prMax)*100;
+      return `<div class="evol-bar-row">
+        <div class="evol-bar-label">${esc(k)}</div>
+        <div class="evol-bar-track"><div class="evol-bar-fill" style="background:#6c3eb6;width:${w}%">${fmtK(v)}</div></div>
+        <div class="evol-bar-val">${fmtK(v)}</div>
+      </div>`;
+    }).join("") || '<div class="empty">Sem dados</div>';
+
+  // Responsável
+  const rsResp = {};
+  orcs.forEach(o=>{
+    if(!rsResp[o.resp])rsResp[o.resp]={n:0,ganho:0};
+    rsResp[o.resp].n++;
+    if(o.status==="Ganho")rsResp[o.resp].ganho += Number(o.valor||0);
+  });
+  document.getElementById("evol-resp").innerHTML = Object.entries(rsResp)
+    .sort((a,b)=>b[1].ganho-a[1].ganho)
+    .map(([k,v])=>{
+      const maxG = Math.max(...Object.values(rsResp).map(r=>r.ganho),1);
+      const w = (v.ganho/maxG)*100;
+      return `<div class="evol-bar-row">
+        <div class="evol-bar-label">${esc(k)}</div>
+        <div class="evol-bar-track"><div class="evol-bar-fill" style="background:#16a34a;width:${w}%">${fmtK(v.ganho)}</div></div>
+        <div class="evol-bar-val">${v.n} orç.</div>
+      </div>`;
+    }).join("") || '<div class="empty">Sem dados</div>';
+
+  // Timeline 6 meses
+  const meses = {};
+  const hoje = new Date();
+  for(let i=5;i>=0;i--){
+    const d = new Date(hoje.getFullYear(),hoje.getMonth()-i,1);
+    const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    meses[k] = {label:d.toLocaleDateString("pt-BR",{month:"short",year:"2-digit"}),ganho:0,perda:0};
+  }
+  orcs.forEach(o=>{
+    if(!o.data)return;
+    const k = o.data.slice(0,7);
+    if(!meses[k])return;
+    if(o.status==="Ganho")meses[k].ganho += Number(o.valor||0);
+    else if(o.status==="Perdido")meses[k].perda += Number(o.valor||0);
+  });
+  const maxM = Math.max(...Object.values(meses).flatMap(m=>[m.ganho,m.perda]),1);
+  document.getElementById("evol-timeline").innerHTML = Object.values(meses).map(m=>{
+    const wg = (m.ganho/maxM)*100;
+    const wp = (m.perda/maxM)*100;
+    return `<div style="margin-bottom:10px">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">${m.label.toUpperCase()}</div>
+      <div class="evol-bar-row" style="margin-bottom:3px">
+        <div class="evol-bar-label" style="width:60px">Ganho</div>
+        <div class="evol-bar-track" style="height:18px"><div class="evol-bar-fill" style="background:#22c55e;width:${wg}%;font-size:10px">${m.ganho?fmtK(m.ganho):""}</div></div>
+      </div>
+      <div class="evol-bar-row">
+        <div class="evol-bar-label" style="width:60px">Perda</div>
+        <div class="evol-bar-track" style="height:18px"><div class="evol-bar-fill" style="background:#ef4444;width:${wp}%;font-size:10px">${m.perda?fmtK(m.perda):""}</div></div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODAL ORÇAMENTO
+// ═══════════════════════════════════════════════════════════
+window.editarOrc = function(id){
+  const o = state.orcamentos.find(x=>x.id===id);
+  if(!o)return;
+  editId = id;
+  document.getElementById("mo-title").innerHTML = "✎ Editar Orçamento";
+  document.getElementById("mo-del-btn").style.display = "inline-flex";
+  document.getElementById("mo-cliente").value = o.cliente;
+  document.getElementById("mo-contato").value = o.contato||"";
+  document.getElementById("mo-whats").value = o.whats||"";
+  document.getElementById("mo-desc").value = o.desc;
+  document.getElementById("mo-produto").value = o.produto;
+  document.getElementById("mo-segmento").value = o.segmento;
+  document.getElementById("mo-valor").value = o.valor;
+  document.getElementById("mo-status").value = o.status;
+  document.getElementById("mo-data").value = o.data;
+  document.getElementById("mo-resp").value = o.resp;
+  document.getElementById("mo-obs").value = o.obs||"";
+  abrirClientesDatalist();
+  document.getElementById("modal-orc").classList.add("on");
+};
+
+function abrirClientesDatalist(){
+  const dl = document.getElementById("mo-cliente-list");
+  const nomes = [...new Set(state.orcamentos.map(o=>o.cliente))];
+  dl.innerHTML = nomes.map(n=>`<option value="${esc(n)}">`).join("");
+}
+
+document.getElementById("novoBtn").onclick = ()=>{
+  editId = null;
+  document.getElementById("mo-title").innerHTML = "+ Novo Orçamento";
+  document.getElementById("mo-del-btn").style.display = "none";
+  ["mo-cliente","mo-contato","mo-whats","mo-desc","mo-valor","mo-obs"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("mo-produto").value = "CFTV / Câmeras IP";
+  document.getElementById("mo-segmento").value = "Comercial";
+  document.getElementById("mo-status").value = "Aberto";
+  document.getElementById("mo-data").value = new Date().toISOString().slice(0,10);
+  document.getElementById("mo-resp").value = "Carlos Gomes";
+  abrirClientesDatalist();
+  document.getElementById("modal-orc").classList.add("on");
+};
+
+window.fecharModal = function(){document.getElementById("modal-orc").classList.remove("on")};
+
+window.salvarOrc = function(){
+  const cliente = document.getElementById("mo-cliente").value.trim();
+  const desc = document.getElementById("mo-desc").value.trim();
+  const valor = document.getElementById("mo-valor").value;
+  if(!cliente){alert("Informe o cliente");return}
+  if(!desc){alert("Informe a descrição do projeto");return}
+
+  const data = {
+    cliente:cliente,
+    contato:document.getElementById("mo-contato").value.trim(),
+    whats:document.getElementById("mo-whats").value.trim(),
+    desc:desc,
+    produto:document.getElementById("mo-produto").value,
+    segmento:document.getElementById("mo-segmento").value,
+    valor:Number(valor||0),
+    status:document.getElementById("mo-status").value,
+    data:document.getElementById("mo-data").value,
+    resp:document.getElementById("mo-resp").value,
+    obs:document.getElementById("mo-obs").value.trim()
+  };
+
+  if(editId){
+    const o = state.orcamentos.find(x=>x.id===editId);
+    Object.assign(o,data);
+  } else {
+    data.id = nextId++;
+    state.orcamentos.push(data);
+  }
+  save();
+  fecharModal();
+  renderAll();
+};
+
+window.deletarOrc = function(){
+  if(editId && confirm("Excluir este orçamento? Não pode ser desfeito.")){
+    state.orcamentos = state.orcamentos.filter(o=>o.id!==editId);
+    save(); fecharModal(); renderAll();
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+// MODAL SYNC
+// ═══════════════════════════════════════════════════════════
+window.openSyncModal = function(){
+  document.getElementById("sync-url").value = SYNC_URL;
+  document.getElementById("sync-auto").checked = SYNC_AUTO;
+  document.getElementById("btn-desconectar").style.display = SYNC_URL?"inline-flex":"none";
+  document.getElementById("modal-sync").classList.add("on");
+};
+window.fecharSyncModal = function(){document.getElementById("modal-sync").classList.remove("on")};
+window.desconectarSync = function(){
+  if(!confirm("Desconectar do Google Sheets?"))return;
+  SYNC_URL = "";
+  if(syncTimer){clearInterval(syncTimer);syncTimer=null}
+  saveSync(); updateSyncBar();
+  fecharSyncModal();
+};
+window.conectarSync = function(){
+  const url = document.getElementById("sync-url").value.trim();
+  if(!url){alert("Cole a URL");return}
+  SYNC_URL = url;
+  SYNC_AUTO = document.getElementById("sync-auto").checked;
+  saveSync(); fecharSyncModal();
+  sincronizar();
+  setupAutoSync();
+};
+
+document.getElementById("syncBtn").onclick = openSyncModal;
+
+function setupAutoSync(){
+  if(syncTimer){clearInterval(syncTimer);syncTimer=null}
+  if(SYNC_URL && SYNC_AUTO){syncTimer = setInterval(sincronizar, 60000)}
+}
+
+function updateSyncBar(state, title, msg){
+  const bar = document.getElementById("sync-bar");
+  const ico = document.getElementById("sb-ico");
+  if(!SYNC_URL){
+    bar.className = "";
+    ico.textContent = "⚪";
+    document.getElementById("sb-title").textContent = "Modo offline";
+    document.getElementById("sb-msg").textContent = "Dados salvos somente neste navegador. Clique em Configurar para sincronizar.";
+    return;
+  }
+  bar.className = state||"";
+  ico.textContent = state==="sync"?"🔄":(state==="ok"?"✅":(state==="err"?"❌":"⚪"));
+  document.getElementById("sb-title").textContent = title || "Conectado";
+  document.getElementById("sb-msg").textContent = msg || "";
+}
+
+function sincronizar(){
+  if(!SYNC_URL)return;
+  updateSyncBar("sync","Sincronizando...","Enviando e baixando dados");
+  fetch(SYNC_URL+"?action=get&tab=orcamentos&_="+Date.now())
+    .then(r=>r.json())
+    .then(j=>{
+      if(j.ok && j.data){
+        // Merge: combina dados locais + remotos (sem perder o que tem só local)
+        const remoteIds = new Set(j.data.map(o=>Number(o.id)));
+        const localOnly = state.orcamentos.filter(o=>!remoteIds.has(o.id));
+        const remoteData = j.data.map(o=>({
+          ...o, id:Number(o.id), valor:Number(o.valor||0)
+        }));
+        state.orcamentos = [...remoteData, ...localOnly];
+        save(); renderAll();
+      }
+      const t = new Date(); const hh = String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
+      updateSyncBar("ok","Conectado ao Google Sheets","Última sync: "+hh);
+    })
+    .catch(err=>{
+      updateSyncBar("err","Erro de conexão",String(err).slice(0,80));
+    });
+}
+
+// ═══════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));
+    currentTab = t.dataset.tab;
+    document.getElementById("view-"+currentTab).classList.remove("hidden");
+    if(currentTab==="evolucao")renderEvolucao();
+    if(currentTab==="orcamentos")renderOrcamentos();
+  };
+});
+
+// ═══════════════════════════════════════════════════════════
+// EXPORTAR / IMPORTAR
+// ═══════════════════════════════════════════════════════════
+document.getElementById("exportBtn").onclick = ()=>{
+  const rows = [["ID","Data","Cliente","Contato","WhatsApp","Descrição","Produto","Segmento","Valor","Status","Responsável","Observações"]];
+  state.orcamentos.forEach(o=>{
+    rows.push([o.id,o.data,o.cliente,o.contato,o.whats,o.desc,o.produto,o.segmento,o.valor,o.status,o.resp,o.obs]);
+  });
+  const csv = rows.map(r=>r.map(c=>`"${String(c||"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob = new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `historico_orcamentos_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+};
+
+document.getElementById("importBtn").onclick = ()=>document.getElementById("fileInput").click();
+document.getElementById("fileInput").onchange = (e)=>{
+  const file = e.target.files[0];
+  if(!file)return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(data.orcamentos){state = data;save();renderAll();alert("Importado!")}
+    }catch(err){alert("Erro: "+err.message)}
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById("printBtn").onclick = ()=>window.print();
+
+document.getElementById("resetBtn").onclick = ()=>{
+  if(confirm("APAGAR todos os orçamentos? Esta ação não pode ser desfeita.")){
+    state = {orcamentos:[]};
+    save(); renderAll();
+  }
+};
+
+// Filtros
+["f-search","f-status","f-segmento","f-resp","f-periodo"].forEach(id=>{
+  document.getElementById(id).addEventListener("input",renderAll);
+  document.getElementById(id).addEventListener("change",renderAll);
+});
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+function renderAll(){
+  renderKpis();
+  if(currentTab==="clientes")renderClientes();
+  if(currentTab==="orcamentos")renderOrcamentos();
+  if(currentTab==="evolucao")renderEvolucao();
+}
+
+load();
+loadSync();
+renderAll();
+updateSyncBar();
+if(SYNC_URL){sincronizar();setupAutoSync()}
+</script>
+</body>
+</html>
